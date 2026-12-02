@@ -2,10 +2,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    id("org.springframework.boot") version "4.2.0"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
-    kotlin("jvm") version "2.4.21"
-    kotlin("plugin.spring") version "2.4.21"
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.spring)
 }
 
 group = "no.nav.syfo"
@@ -19,30 +19,18 @@ repositories {
     }
 }
 
-val tokenSupportVersion = "6.0.12"
-val logstashLogbackEncoderVersion = "9.0"
-val esyfoLoggerVersion = "0.3.0"
-val kotestVersion = "6.2.7"
-val kotestTestContainersExtensionVersion = "2.0.2"
-val mockkVersion = "1.14.12"
-val wiremockVersion = "3.13.2"
-val wiremockKotestExtensionVersion = "3.1.0"
-val testcontainersVersion = "1.21.4"
-val springMockkVersion = "5.0.1"
-val tomcatVersion = "11.0.29"
-
 dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
 
     constraints {
         lockConstraintToVersion(dependencyVersion = springBootVersion(), lockToVersion = "4.2.0") {
-            implementation("org.apache.tomcat.embed:tomcat-embed-core:$tomcatVersion") {
+            implementation(libs.tomcat.embed.core) {
                 because("CVE in lower versions")
             }
-            implementation("org.apache.tomcat.embed:tomcat-embed-el:$tomcatVersion") {
+            implementation(libs.tomcat.embed.el) {
                 because("CVE in lower versions")
             }
-            implementation("org.apache.tomcat.embed:tomcat-embed-websocket:$tomcatVersion") {
+            implementation(libs.tomcat.embed.websocket) {
                 because("CVE in lower versions")
             }
         }
@@ -60,31 +48,31 @@ dependencies {
     implementation("org.postgresql:postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.springframework.kafka:spring-kafka")
-    implementation("no.nav.security:token-client-spring:$tokenSupportVersion")
-    implementation("no.nav.security:token-validation-spring:$tokenSupportVersion")
+    implementation(libs.token.client.spring)
+    implementation(libs.token.validation.spring)
     implementation("io.micrometer:micrometer-registry-prometheus")
-    implementation("net.logstash.logback:logstash-logback-encoder:$logstashLogbackEncoderVersion")
-    implementation("no.nav.esyfo.observability:esyfo-logger:$esyfoLoggerVersion")
+    implementation(libs.logstash.logback.encoder)
+    implementation(libs.esyfo.logger)
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-kafka-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.kafka:spring-kafka-test")
-    testImplementation("io.mockk:mockk:$mockkVersion")
-    testImplementation("io.kotest:kotest-runner-junit5:$kotestVersion")
-    testImplementation("io.kotest:kotest-runner-junit5-jvm:$kotestVersion")
-    testImplementation("io.kotest:kotest-assertions-core:$kotestVersion")
-    testImplementation("io.kotest:kotest-property:$kotestVersion")
-    testImplementation("io.kotest.extensions:kotest-extensions-testcontainers:$kotestTestContainersExtensionVersion")
-    testImplementation("io.kotest:kotest-extensions-spring:$kotestVersion")
-    testImplementation("io.kotest.extensions:kotest-extensions-wiremock:$wiremockKotestExtensionVersion")
-    testImplementation("org.wiremock:wiremock-standalone:$wiremockVersion")
-    testImplementation("no.nav.security:token-validation-spring-test:$tokenSupportVersion")
-    testImplementation("org.testcontainers:testcontainers:$testcontainersVersion")
-    testImplementation("org.testcontainers:postgresql:$testcontainersVersion")
-    testImplementation("org.testcontainers:kafka:$testcontainersVersion")
-    testImplementation("org.testcontainers:junit-jupiter:$testcontainersVersion")
-    testImplementation("com.ninja-squad:springmockk:$springMockkVersion")
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotest.runner.junit5)
+    testImplementation(libs.kotest.runner.junit5.jvm)
+    testImplementation(libs.kotest.assertions.core)
+    testImplementation(libs.kotest.property)
+    testImplementation(libs.kotest.extensions.testcontainers)
+    testImplementation(libs.kotest.extensions.spring)
+    testImplementation(libs.kotest.extensions.wiremock)
+    testImplementation(libs.wiremock.standalone)
+    testImplementation(libs.token.validation.spring.test)
+    testImplementation(libs.testcontainers)
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.kafka)
+    testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.springmockk)
 }
 tasks {
     named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {

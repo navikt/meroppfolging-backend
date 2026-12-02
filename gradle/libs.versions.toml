@@ -1,0 +1,45 @@
+[versions]
+esyfo-logger = "0.3.0"
+kotest = "6.2.7"
+kotest-extensions-testcontainers = "2.0.2"
+kotest-extensions-wiremock = "3.1.0"
+kotlin = "2.4.21"
+ktlint = "14.2.0"
+logstash-logback-encoder = "9.0"
+mockk = "1.14.12"
+spring-boot = "4.2.0"
+springmockk = "5.0.1"
+testcontainers = "1.21.4"
+token-support = "6.0.12"
+tomcat = "11.0.29"
+wiremock = "3.13.2"
+
+[libraries]
+esyfo-logger = { module = "no.nav.esyfo.observability:esyfo-logger", version.ref = "esyfo-logger" }
+kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+kotest-extensions-spring = { module = "io.kotest:kotest-extensions-spring", version.ref = "kotest" }
+kotest-extensions-testcontainers = { module = "io.kotest.extensions:kotest-extensions-testcontainers", version.ref = "kotest-extensions-testcontainers" }
+kotest-extensions-wiremock = { module = "io.kotest.extensions:kotest-extensions-wiremock", version.ref = "kotest-extensions-wiremock" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+kotest-runner-junit5-jvm = { module = "io.kotest:kotest-runner-junit5-jvm", version.ref = "kotest" }
+logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-logback-encoder" }
+mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
+springmockk = { module = "com.ninja-squad:springmockk", version.ref = "springmockk" }
+testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
+testcontainers-kafka = { module = "org.testcontainers:kafka", version.ref = "testcontainers" }
+testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.ref = "testcontainers" }
+token-client-spring = { module = "no.nav.security:token-client-spring", version.ref = "token-support" }
+token-validation-spring = { module = "no.nav.security:token-validation-spring", version.ref = "token-support" }
+token-validation-spring-test = { module = "no.nav.security:token-validation-spring-test", version.ref = "token-support" }
+tomcat-embed-core = { module = "org.apache.tomcat.embed:tomcat-embed-core", version.ref = "tomcat" }
+tomcat-embed-el = { module = "org.apache.tomcat.embed:tomcat-embed-el", version.ref = "tomcat" }
+tomcat-embed-websocket = { module = "org.apache.tomcat.embed:tomcat-embed-websocket", version.ref = "tomcat" }
+wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
