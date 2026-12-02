@@ -1,5 +1,5 @@
 [versions]
-esyfo-logger = "0.3.0"
+esyfo-logger = "0.4.0"
 kotest = "6.2.7"
 kotest-extensions-testcontainers = "2.0.2"
 kotest-extensions-wiremock = "3.1.0"
