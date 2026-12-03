@@ -29,9 +29,7 @@ dependencies {
         implementation(libs.snappy.java) {
             because("GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6, GHSA-xqrx-qh46-34m7")
         }
-    }
 
-    constraints {
         lockConstraintToVersion(dependencyVersion = springBootVersion(), lockToVersion = "4.2.0") {
             implementation(libs.tomcat.embed.core) {
                 because("CVE in lower versions")
