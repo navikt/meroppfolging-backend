@@ -23,6 +23,15 @@ dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
 
     constraints {
+        implementation(libs.lz4.java) {
+            because("GHSA-mcr4-qmvw-px4g, GHSA-gm45-99xc-r7wv, GHSA-343h-94h5-c4wr, GHSA-48mj-8f7c-7qfm")
+        }
+        implementation(libs.snappy.java) {
+            because("GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6, GHSA-xqrx-qh46-34m7")
+        }
+    }
+
+    constraints {
         lockConstraintToVersion(dependencyVersion = springBootVersion(), lockToVersion = "4.2.0") {
             implementation(libs.tomcat.embed.core) {
                 because("CVE in lower versions")
