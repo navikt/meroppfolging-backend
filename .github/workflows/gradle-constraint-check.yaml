@@ -21,4 +21,4 @@ jobs:
       packages: read
     uses: navikt/teamesyfo-github-actions-workflows/.github/workflows/gradle-constraint-check.yaml@main
     with:
-      java-version: "21"
+      java-version: "25"
