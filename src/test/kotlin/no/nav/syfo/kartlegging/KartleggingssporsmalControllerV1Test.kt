@@ -23,6 +23,8 @@ import no.nav.syfo.kartlegging.domain.PersistedKartleggingssporsmal
 import no.nav.syfo.kartlegging.domain.formsnapshot.FormSnapshot
 import no.nav.syfo.kartlegging.domain.formsnapshot.FormSnapshotFieldOption
 import no.nav.syfo.kartlegging.domain.formsnapshot.RadioGroupFieldSnapshot
+import no.nav.syfo.kartlegging.domain.formsnapshot.TextFieldSnapshot
+import no.nav.syfo.kartlegging.domain.formsnapshot.toJsonString
 import no.nav.syfo.kartlegging.exception.InvalidFormException
 import no.nav.syfo.kartlegging.exception.KartleggingAlreadyRespondedException
 import no.nav.syfo.kartlegging.kafka.KartleggingssvarKafkaProducer
@@ -31,6 +33,7 @@ import no.nav.syfo.kartlegging.service.KartleggingssporsmalService
 import no.nav.syfo.metric.Metric
 import no.nav.syfo.pdfgen.PdfgenService
 import org.springframework.http.HttpStatus
+import org.springframework.transaction.support.TransactionOperations
 import java.time.Instant
 import java.util.UUID
 
@@ -54,6 +57,16 @@ private fun validFormSnapshot() = FormSnapshot(
     },
 )
 
+private fun formSnapshotWithFreeText(text: String) = validFormSnapshot().let {
+    it.copy(fieldSnapshots = it.fieldSnapshots + TextFieldSnapshot("fritekst", "Label", value = text))
+}
+
+// Free text pads the serialized form snapshot to exactly [bytes] bytes.
+private fun formSnapshotOfSize(bytes: Int): FormSnapshot {
+    val padding = bytes - formSnapshotWithFreeText("").toJsonString().toByteArray().size
+    return formSnapshotWithFreeText("a".repeat(padding)).also { check(it.toJsonString().toByteArray().size == bytes) }
+}
+
 class KartleggingssporsmalControllerV1Test :
     DescribeSpec({
         val tokenValidationContextHolder = mockk<TokenValidationContextHolder>(relaxed = true)
@@ -68,6 +81,8 @@ class KartleggingssporsmalControllerV1Test :
             kafkaProducer,
             pdfgenService,
             dokarkivClient,
+            mockk(relaxed = true),
+            TransactionOperations.withoutTransaction(),
         )
         val kandidatService = KandidatService(kandidatDAO)
         val metric = mockk<Metric>(relaxed = true)
@@ -187,6 +202,23 @@ class KartleggingssporsmalControllerV1Test :
                 shouldThrow<InvalidFormException> {
                     controller.postKartleggingssporsmal(request)
                 }
+            }
+            it("returns 400 InvalidFormException and does not persist if the form snapshot is larger than 64 KB") {
+                // "ø" takes 2 bytes, so the snapshot has fewer characters than the limit but more bytes.
+                val formSnapshot = formSnapshotWithFreeText("ø".repeat(33 * 1024))
+                check(formSnapshot.toJsonString().length < 64 * 1024)
+                val request = KartleggingssporsmalRequest(formSnapshot = formSnapshot)
+
+                shouldThrow<InvalidFormException> {
+                    controller.postKartleggingssporsmal(request)
+                }
+
+                verify(exactly = 0) { kartleggingssporsmalDAO.persistKartleggingssporsmal(any(), any()) }
+            }
+            it("accepts a form snapshot of exactly 64 KB") {
+                val request = KartleggingssporsmalRequest(formSnapshot = formSnapshotOfSize(64 * 1024))
+
+                controller.postKartleggingssporsmal(request).statusCode shouldBe HttpStatus.OK
             }
             it("throws KartleggingAlreadyRespondedException and does not persist if kandidat has already responded") {
                 every { kartleggingssporsmalDAO.getLatestKartleggingssporsmalByKandidatId(kandidatId) } returns

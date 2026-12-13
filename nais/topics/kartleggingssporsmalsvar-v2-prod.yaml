@@ -1,0 +1,31 @@
+apiVersion: kafka.nais.io/v1
+kind: Topic
+metadata:
+  annotations:
+    dcat.data.nav.no/title: "Svar på kartleggingsspørsmål med skjema"
+    dcat.data.nav.no/description: >-
+      Topic inneholder svar fra sykmeldte på kartleggingsspørsmål, med skjemaet slik det ble besvart.
+  name: kartleggingssporsmal-svar-v2
+  namespace: team-esyfo
+  labels:
+    team: team-esyfo
+spec:
+  pool: nav-prod
+  config:
+    cleanupPolicy: delete
+    minimumInSyncReplicas: 1
+    partitions: 1
+    replication: 3
+    retentionBytes: -1
+    retentionHours: -1
+  # Confirm the behandlingsgrunnlag for both readers before deploying to prod (#456).
+  acl:
+    - team: team-esyfo
+      application: meroppfolging-backend
+      access: write
+    - team: teamsykefravr
+      application: ismeroppfolging
+      access: read
+    - team: disykefravar
+      application: dvh-sykefravar-airflow-kafka
+      access: read

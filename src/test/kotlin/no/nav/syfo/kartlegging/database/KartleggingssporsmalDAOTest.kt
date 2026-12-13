@@ -9,12 +9,17 @@ import io.kotest.matchers.shouldNotBe
 import no.nav.syfo.LocalApplication
 import no.nav.syfo.kartlegging.domain.Kartleggingssporsmal
 import no.nav.syfo.kartlegging.domain.formsnapshot.*
+import no.nav.syfo.whileTableIsLocked
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.dao.DuplicateKeyException
+import org.springframework.dao.QueryTimeoutException
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.kafka.test.context.EmbeddedKafka
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Duration
 import java.util.UUID
 
 @EmbeddedKafka
@@ -28,9 +33,26 @@ class KartleggingssporsmalDAOTest : DescribeSpec() {
     @Autowired
     lateinit var jdbcTemplate: JdbcTemplate
 
+    @Autowired
+    private lateinit var namedParameterJdbcTemplate: NamedParameterJdbcTemplate
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
     init {
         beforeTest {
             jdbcTemplate.execute("TRUNCATE TABLE KARTLEGGINGSPORSMAL CASCADE")
+        }
+
+        describe("KartleggingssporsmalDAO.getStoredKartleggingssporsmal") {
+            it("gives up when the table is locked, so the outbox job frees the scheduler thread") {
+                val dao =
+                    KartleggingssporsmalDAO(namedParameterJdbcTemplate, outboxJobQueryTimeout = Duration.ofSeconds(1))
+
+                whileTableIsLocked(transactionTemplate, jdbcTemplate, "KARTLEGGINGSPORSMAL") {
+                    shouldThrow<QueryTimeoutException> { dao.getStoredKartleggingssporsmal(UUID.randomUUID()) }
+                }
+            }
         }
 
         describe("KartleggingssporsmalDAO.persistKartleggingssporsmal") {

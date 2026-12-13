@@ -1,0 +1,35 @@
+name: "Deploy topic kartleggingssporsmalsvar-v2"
+on:
+  push:
+    paths:
+      - nais/topics/**
+      - .github/workflows/kartleggingssporsmal-svar-v2-topic.yaml
+jobs:
+  deploy-topic-to-dev:
+    name: Deploy topic to dev
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Deploy topic kartleggingssporsmalsvar-v2 to dev
+        uses: nais/deploy/actions/deploy@v3
+        env:
+          CLUSTER: dev-gcp
+          RESOURCE: nais/topics/kartleggingssporsmalsvar-v2-dev.yaml
+
+  deploy-topic-to-prod:
+    if: github.ref == 'refs/heads/main'
+    name: Deploy topic to prod
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Deploy topic kartleggingssporsmalsvar-v2 to prod
+        uses: nais/deploy/actions/deploy@v3
+        env:
+          CLUSTER: prod-gcp
+          RESOURCE: nais/topics/kartleggingssporsmalsvar-v2-prod.yaml
