@@ -52,6 +52,7 @@ graph LR
     APP -.->|produce| SVAR[team-esyfo.sen-oppfolging-svar]
     APP -.->|produce| VARSEL[team-esyfo.sen-oppfolging-varsel]
     APP -.->|produce| KSVAR[team-esyfo.kartleggingssporsmal-svar]
+    APP -.->|produce| KSVAR2[team-esyfo.kartleggingssporsmal-svar-v2]
     APP -.->|produce| VBUS[team-esyfo.varselbus]
 ```
 
@@ -112,12 +113,34 @@ Hent kartleggingssvar for en gitt person.
 
 ### Produserer
 
-| Topic                                  | Beskrivelse                            |
-|----------------------------------------|----------------------------------------|
-| `team-esyfo.sen-oppfolging-svar`       | Svar fra sykmeldte om oppfølgingsbehov |
-| `team-esyfo.sen-oppfolging-varsel`     | Varsler om sen oppfølging              |
-| `team-esyfo.kartleggingssporsmal-svar` | Svar på kartleggingsspørsmål           |
-| `team-esyfo.varselbus`                 | Varsel-hendelser (esyfovarsel)         |
+| Topic                                     | Beskrivelse                                                     |
+|-------------------------------------------|-----------------------------------------------------------------|
+| `team-esyfo.sen-oppfolging-svar`          | Svar fra sykmeldte om oppfølgingsbehov                          |
+| `team-esyfo.sen-oppfolging-varsel`        | Varsler om sen oppfølging                                       |
+| `team-esyfo.kartleggingssporsmal-svar`    | Beskjed om at en sykmeldt har svart, uten selve svarene         |
+| `team-esyfo.kartleggingssporsmal-svar-v2` | Hele skjemaet med svar og eventuell fritekst                    |
+| `team-esyfo.varselbus`                    | Varsel-hendelser (esyfovarsel)                                  |
+
+### Outbox for kartleggingssvar
+
+Outbox er en kø i databasen, ikke et Kafka-topic. API-et avviser `formSnapshot` over 64 KiB med HTTP 400.
+
+1. Backend lagrer svaret og en rad i køen i samme transaksjon.
+2. Etterpå sender backend en beskjed til v1 uten å vente på bekreftelse fra Kafka.
+3. En jobb henter svaret og sender det til v2. Den markerer raden som `SENT` først når Kafka bekrefter mottak.
+   Ved feil prøver jobben igjen med økende ventetid, fra omtrent ett minutt til én time.
+
+Jobben sender svar til v2 i både dev og prod. Ferdige rader slettes ikke ennå.
+Se [forskjellen på topicene](docs/kartleggingssvar-kafka-datamodell.md)
+og [meldingsmodellen for v2](docs/kartleggingssvar-v2-meldingsmodell.md).
+
+**Ved sletting:** Kafka kan ha mottatt svaret selv om raden ikke står som `SENT`. Vurder om mottakerne må varsles.
+
+**Overvåking:** Alle pods måler samme kø. Bruk høyeste verdi per `message_type` for `waiting`,
+`oldest_waiting_age_seconds`, `retrying` og `expired_claims`. Ta bare med pods der
+`queue_snapshot_last_success_timestamp_seconds` er fra de siste minuttene. Summer derimot `messages_total`
+per `result` på tvers av pods. Alle [metrikkene](src/main/kotlin/no/nav/syfo/outbox/OutboxMetrics.kt)
+har prefikset `meroppfolging_backend_outbox_`.
 
 ## Utvikling
 

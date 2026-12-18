@@ -1,5 +1,14 @@
 package no.nav.syfo.kartlegging.domain.formsnapshot
 
+// Keeps every stored answer far below Kafka's message limit of about 1 MB, so it can always be published.
+const val MAX_FORM_SNAPSHOT_BYTES = 64 * 1024
+
+fun FormSnapshot.validateSize() {
+    require(toJsonString().toByteArray().size <= MAX_FORM_SNAPSHOT_BYTES) {
+        "Form snapshot must not be larger than $MAX_FORM_SNAPSHOT_BYTES bytes"
+    }
+}
+
 fun FormSnapshot.validateFields() {
     fieldSnapshots.forEach { fieldSnapshot ->
         require(fieldSnapshot.fieldId.isNotBlank()) { "fieldId must not be blank" }
