@@ -1,5 +1,6 @@
 [versions]
 esyfo-logger = "0.4.0"
+exposed = "1.6.2"
 kotest = "6.2.7"
 kotest-extensions-testcontainers = "2.0.2"
 kotest-extensions-wiremock = "3.1.0"
@@ -18,6 +19,9 @@ wiremock = "3.13.2"
 
 [libraries]
 esyfo-logger = { module = "no.nav.esyfo.observability:esyfo-logger", version.ref = "esyfo-logger" }
+exposed-java-time = { module = "org.jetbrains.exposed:exposed-java-time", version.ref = "exposed" }
+exposed-json = { module = "org.jetbrains.exposed:exposed-json", version.ref = "exposed" }
+exposed-spring-boot4-starter = { module = "org.jetbrains.exposed:exposed-spring-boot4-starter", version.ref = "exposed" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-extensions-spring = { module = "io.kotest:kotest-extensions-spring", version.ref = "kotest" }
 kotest-extensions-testcontainers = { module = "io.kotest.extensions:kotest-extensions-testcontainers", version.ref = "kotest-extensions-testcontainers" }

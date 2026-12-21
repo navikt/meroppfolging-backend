@@ -6,22 +6,25 @@ import no.nav.syfo.kartlegging.domain.StoredKartleggingssporsmal
 import no.nav.syfo.kartlegging.domain.formsnapshot.FormSnapshot
 import no.nav.syfo.kartlegging.domain.formsnapshot.jsonToFormSnapshot
 import no.nav.syfo.kartlegging.domain.formsnapshot.toJsonString
-import no.nav.syfo.outbox.OUTBOX_JOB_QUERY_TIMEOUT
-import no.nav.syfo.outbox.withQueryTimeout
+import no.nav.syfo.outbox.OutboxTransactions
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.json.jsonb
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
 import java.sql.Timestamp
-import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
 @Repository
 class KartleggingssporsmalDAO(
     private val namedParameterJdbcTemplate: NamedParameterJdbcTemplate,
-    outboxJobQueryTimeout: Duration = OUTBOX_JOB_QUERY_TIMEOUT,
+    private val outboxTransactions: OutboxTransactions,
 ) {
-    private val outboxJobJdbcTemplate = namedParameterJdbcTemplate.withQueryTimeout(outboxJobQueryTimeout)
 
     fun persistKartleggingssporsmal(
         kartleggingssporsmal: Kartleggingssporsmal,
@@ -85,23 +88,17 @@ class KartleggingssporsmalDAO(
             .firstOrNull()
     }
 
-    /** Used by the outbox job, so the lookup gives up after the job's deadline. */
-    fun getStoredKartleggingssporsmal(uuid: UUID): StoredKartleggingssporsmal? = outboxJobJdbcTemplate.query(
-        """
-            SELECT uuid, fnr, kandidat_id, form_snapshot, created_at
-            FROM KARTLEGGINGSPORSMAL
-            WHERE uuid = :uuid;
-        """.trimIndent(),
-        mapOf("uuid" to uuid),
-    ) { rs, _ ->
-        StoredKartleggingssporsmal(
-            uuid = rs.getObject("uuid", UUID::class.java),
-            fnr = rs.getString("fnr"),
-            kandidatId = rs.getObject("kandidat_id", UUID::class.java),
-            formSnapshotJson = rs.getString("form_snapshot"),
-            createdAt = rs.getTimestamp("created_at").toInstant(),
-        )
-    }.firstOrNull()
+    fun getStoredKartleggingssporsmal(uuid: UUID): StoredKartleggingssporsmal? = outboxTransactions.jobQuery {
+        KartleggingssporsmalTable.selectAll().where { KartleggingssporsmalTable.uuid eq uuid }.map { row ->
+            StoredKartleggingssporsmal(
+                uuid = row[KartleggingssporsmalTable.uuid],
+                fnr = row[KartleggingssporsmalTable.fnr],
+                kandidatId = row[KartleggingssporsmalTable.kandidatId],
+                formSnapshotJson = row[KartleggingssporsmalTable.formSnapshotJson],
+                createdAt = row[KartleggingssporsmalTable.createdAt].toInstant(),
+            )
+        }
+    }.singleOrNull()
 
     fun setJournalpostIdForKartleggingssporsmal(uuid: UUID, journalpostId: String) {
         val updateStatement = """
@@ -142,4 +139,14 @@ class KartleggingssporsmalDAO(
         formSnapshot = getString("form_snapshot").let { FormSnapshot.jsonToFormSnapshot(it) },
         createdAt = getTimestamp("created_at").toInstant(),
     )
+}
+
+private object KartleggingssporsmalTable : Table("kartleggingsporsmal") {
+    val uuid = javaUUID("uuid")
+    val fnr = varchar("fnr", 11)
+    val kandidatId = javaUUID("kandidat_id")
+    val createdAt = timestampWithTimeZone("created_at")
+
+    // Keep the original JSON, including fields not represented by the current FormSnapshot.
+    val formSnapshotJson = jsonb<String>("form_snapshot", serialize = { it }, deserialize = { it })
 }

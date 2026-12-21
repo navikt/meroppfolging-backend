@@ -9,6 +9,7 @@ import io.kotest.matchers.shouldNotBe
 import no.nav.syfo.LocalApplication
 import no.nav.syfo.kartlegging.domain.Kartleggingssporsmal
 import no.nav.syfo.kartlegging.domain.formsnapshot.*
+import no.nav.syfo.outbox.OutboxTransactions
 import no.nav.syfo.whileTableIsLocked
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -46,8 +47,10 @@ class KartleggingssporsmalDAOTest : DescribeSpec() {
 
         describe("KartleggingssporsmalDAO.getStoredKartleggingssporsmal") {
             it("gives up when the table is locked, so the outbox job frees the scheduler thread") {
-                val dao =
-                    KartleggingssporsmalDAO(namedParameterJdbcTemplate, outboxJobQueryTimeout = Duration.ofSeconds(1))
+                val dao = KartleggingssporsmalDAO(
+                    namedParameterJdbcTemplate,
+                    OutboxTransactions(transactionTemplate, jobQueryTimeout = Duration.ofSeconds(1)),
+                )
 
                 whileTableIsLocked(transactionTemplate, jdbcTemplate, "KARTLEGGINGSPORSMAL") {
                     shouldThrow<QueryTimeoutException> { dao.getStoredKartleggingssporsmal(UUID.randomUUID()) }

@@ -14,9 +14,9 @@ import no.nav.syfo.whileTableIsLocked
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.dao.QueryTimeoutException
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.kafka.test.context.EmbeddedKafka
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.Timestamp
@@ -38,9 +38,6 @@ class OutboxDAOTest : DescribeSpec() {
     private lateinit var jdbcTemplate: JdbcTemplate
 
     @Autowired
-    private lateinit var namedParameterJdbcTemplate: NamedParameterJdbcTemplate
-
-    @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
 
     init {
@@ -60,11 +57,38 @@ class OutboxDAOTest : DescribeSpec() {
         }
 
         describe("enqueue") {
+            it("shares uncommitted JDBC writes with Exposed and rolls both back together") {
+                transactionTemplate.executeWithoutResult { transaction ->
+                    val message = newMessage("svar-1", availableAt = now.plusSeconds(60))
+                    outboxDAO.enqueue(message)
+                    jdbcTemplate.update(
+                        "UPDATE outbox SET available_at = ? WHERE uuid = ?",
+                        Timestamp.from(now),
+                        message.uuid,
+                    ) shouldBe 1
+                    val claimed = outboxDAO.claim(messageType, now, 1, lease).single()
+                    outboxDAO.recordFailure(claimed.uuid, claimed.claimToken, now, now.plusSeconds(60)) shouldBe true
+                    outboxDAO.queueSnapshot(messageType, now).retryingCount shouldBe 1L
+                    transaction.setRollbackOnly()
+                }
+
+                outboxDAO.queueSnapshot(messageType, now).waitingCount shouldBe 0L
+            }
+
             it("stores one row per message type and dedup key") {
                 outboxDAO.enqueue(newMessage("svar-1")) shouldBe true
                 outboxDAO.enqueue(newMessage("svar-1")) shouldBe false
 
                 outboxDAO.claim(messageType, now, 10, lease).map { it.dedupKey } shouldContainExactly listOf("svar-1")
+            }
+
+            it("does not ignore a UUID collision for a different dedup key") {
+                val message = newMessage("svar-1")
+                outboxDAO.enqueue(message)
+
+                shouldThrow<DuplicateKeyException> {
+                    outboxDAO.enqueue(newMessage("svar-2").copy(uuid = message.uuid))
+                }
             }
         }
 
@@ -109,14 +133,14 @@ class OutboxDAOTest : DescribeSpec() {
                 }
             }
 
-            it("reclaims an expired lease and ignores completion from the stale claim") {
+            it("reclaims at the lease deadline and ignores completion from the stale claim") {
                 outboxDAO.enqueue(newMessage("svar-1"))
                 val staleClaim = outboxDAO.claim(messageType, now, 10, lease).single()
-                val afterLease = now.plus(lease).plusSeconds(1)
 
-                val newClaim = outboxDAO.claim(messageType, afterLease, 10, lease).single()
+                val newClaim = outboxDAO.claim(messageType, staleClaim.leaseUntil, 10, lease).single()
 
                 newClaim.claimToken shouldNotBe staleClaim.claimToken
+                val afterLease = staleClaim.leaseUntil.plusSeconds(1)
                 outboxDAO.markSent(staleClaim.uuid, staleClaim.claimToken, afterLease) shouldBe false
                 outboxDAO.markSent(newClaim.uuid, newClaim.claimToken, afterLease) shouldBe true
                 outboxDAO.claim(messageType, afterLease.plus(lease).plusSeconds(1), 10, lease).shouldBeEmpty()
@@ -136,7 +160,8 @@ class OutboxDAOTest : DescribeSpec() {
                 "queueSnapshot" to { dao, _ -> dao.queueSnapshot(messageType, now) },
             ).forEach { (statement, run) ->
                 it("gives up $statement when the outbox table is locked, so the job frees the scheduler thread") {
-                    val dao = OutboxDAO(namedParameterJdbcTemplate, jobQueryTimeout = Duration.ofSeconds(1))
+                    val transactions = OutboxTransactions(transactionTemplate, jobQueryTimeout = Duration.ofSeconds(1))
+                    val dao = OutboxDAO(transactions)
                     outboxDAO.enqueue(newMessage("svar-1"))
                     val claimed = outboxDAO.claim(messageType, now, 10, lease).single()
 
@@ -148,6 +173,23 @@ class OutboxDAOTest : DescribeSpec() {
         }
 
         describe("queueSnapshot") {
+            it("counts expired claims at the lease deadline and excludes completed rows and other message types") {
+                outboxDAO.enqueue(newMessage("svar-1"))
+                outboxDAO.enqueue(newMessage("svar-2").copy(messageType = "OTHER"))
+                val claimed = outboxDAO.claim(messageType, now, 1, lease).single()
+
+                outboxDAO.queueSnapshot(messageType, now).expiredClaimCount shouldBe 0L
+                outboxDAO.queueSnapshot(messageType, claimed.leaseUntil).expiredClaimCount shouldBe 1L
+
+                outboxDAO.markSent(claimed.uuid, claimed.claimToken, claimed.leaseUntil)
+                outboxDAO.queueSnapshot(messageType, claimed.leaseUntil) shouldBe OutboxQueueSnapshot(
+                    waitingCount = 0,
+                    oldestWaitingCreatedAt = null,
+                    retryingCount = 0,
+                    expiredClaimCount = 0,
+                )
+            }
+
             it("counts waiting rows and finds the oldest one, also while it waits for a retry") {
                 outboxDAO.enqueue(newMessage("oldest"))
                 outboxDAO.enqueue(newMessage("newer"))
