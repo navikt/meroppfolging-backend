@@ -25,6 +25,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.transaction.support.TransactionOperations
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestTemplate
@@ -59,7 +60,14 @@ class JournalforingDiagnosticsTest :
             val restTemplate = mockk<RestTemplate>()
             val pdfClient = PdfgenClient("http://esyfo-pdfgen", restTemplate)
             val pdfService = PdfgenService(pdfClient, mockk())
-            val service = KartleggingssporsmalService(dao, mockk(), pdfService, dokarkiv)
+            val service = KartleggingssporsmalService(
+                dao,
+                mockk(),
+                pdfService,
+                dokarkiv,
+                mockk(),
+                TransactionOperations.withoutTransaction(),
+            )
             val leader = mockk<LeaderElectionClient>()
             val job = JournalforingJob(leader, service)
             val nextAnswer = answer.copy(uuid = UUID.randomUUID())
@@ -119,7 +127,14 @@ class JournalforingDiagnosticsTest :
             val dokarkiv = mockk<DokarkivClient>()
             val restTemplate = mockk<RestTemplate>()
             val pdfClient = PdfgenClient("http://esyfo-pdfgen", restTemplate)
-            val service = KartleggingssporsmalService(dao, mockk(), PdfgenService(pdfClient, mockk()), dokarkiv)
+            val service = KartleggingssporsmalService(
+                dao,
+                mockk(),
+                PdfgenService(pdfClient, mockk()),
+                dokarkiv,
+                mockk(),
+                TransactionOperations.withoutTransaction(),
+            )
             every {
                 restTemplate.exchange<ByteArray>(any<String>(), HttpMethod.POST, any<HttpEntity<*>>())
             } throws HttpServerErrorException.create(
@@ -166,7 +181,14 @@ class JournalforingDiagnosticsTest :
             val dao = mockk<KartleggingssporsmalDAO>()
             val dokarkiv = mockk<DokarkivClient>()
             val pdfService = mockk<PdfgenService>()
-            val service = KartleggingssporsmalService(dao, mockk(), pdfService, dokarkiv)
+            val service = KartleggingssporsmalService(
+                dao,
+                mockk(),
+                pdfService,
+                dokarkiv,
+                mockk(),
+                TransactionOperations.withoutTransaction(),
+            )
             every { pdfService.getKartleggingsPdf(answer, answer.createdAt) } returns byteArrayOf(1)
             every {
                 dokarkiv.postSingleDocumentToDokarkiv(any(), any(), any(), any(), any(), any())

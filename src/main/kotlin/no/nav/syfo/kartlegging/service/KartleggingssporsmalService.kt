@@ -11,12 +11,16 @@ import no.nav.syfo.kartlegging.domain.KartleggingssporsmalRequest
 import no.nav.syfo.kartlegging.domain.PersistedKartleggingssporsmal
 import no.nav.syfo.kartlegging.domain.formsnapshot.FormSnapshot
 import no.nav.syfo.kartlegging.domain.formsnapshot.validateFields
+import no.nav.syfo.kartlegging.domain.formsnapshot.validateSize
 import no.nav.syfo.kartlegging.exception.InvalidFormException
 import no.nav.syfo.kartlegging.kafka.KartleggingssvarEvent
 import no.nav.syfo.kartlegging.kafka.KartleggingssvarKafkaProducer
+import no.nav.syfo.kartlegging.outbox.toKartleggingssvarOutboxMessage
 import no.nav.syfo.logger
+import no.nav.syfo.outbox.OutboxDAO
 import no.nav.syfo.pdfgen.PdfgenService
 import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionOperations
 import java.util.UUID
 
 @Service
@@ -25,6 +29,8 @@ class KartleggingssporsmalService(
     private val kafkaProducer: KartleggingssvarKafkaProducer,
     private val pdfgenService: PdfgenService,
     private val dokarkivClient: DokarkivClient,
+    private val outboxDAO: OutboxDAO,
+    private val transactionOperations: TransactionOperations,
 ) {
 
     private val logger = logger()
@@ -36,13 +42,18 @@ class KartleggingssporsmalService(
         kandidat: KartleggingssporsmalKandidat,
         kartleggingssporsmalRequest: KartleggingssporsmalRequest
     ): PersistedKartleggingssporsmal {
-        val persistedKartleggingssporsmal = kartleggingssporsmalDAO.persistKartleggingssporsmal(
-            Kartleggingssporsmal(
-                fnr = kandidat.personIdent,
-                kandidatId = kandidat.kandidatId,
-                formSnapshot = kartleggingssporsmalRequest.formSnapshot
-            ),
+        val persistedKartleggingssporsmal = checkNotNull(
+            transactionOperations.execute {
+                kartleggingssporsmalDAO.persistKartleggingssporsmal(
+                    Kartleggingssporsmal(
+                        fnr = kandidat.personIdent,
+                        kandidatId = kandidat.kandidatId,
+                        formSnapshot = kartleggingssporsmalRequest.formSnapshot
+                    ),
+                ).also { outboxDAO.enqueue(it.toKartleggingssvarOutboxMessage()) }
+            },
         )
+        // Publish after commit, so the current topic never announces an answer that is rolled back.
         kafkaProducer.publishResponse(
             KartleggingssvarEvent(
                 personident = persistedKartleggingssporsmal.fnr,
@@ -59,6 +70,7 @@ class KartleggingssporsmalService(
 
     fun validateFormSnapshot(formSnapshot: FormSnapshot) {
         try {
+            formSnapshot.validateSize()
             formSnapshot.validateFields()
         } catch (e: Exception) {
             logger.warn("Invalid form in request body: ${e.message}")

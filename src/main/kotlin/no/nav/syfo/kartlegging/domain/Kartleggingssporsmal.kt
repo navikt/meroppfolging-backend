@@ -25,3 +25,14 @@ data class KandidatStatusResponse(
     val skjemavariant: String?,
     val formResponse: PersistedKartleggingssporsmal?
 )
+
+/** A stored answer with its form snapshot as the exact JSON stored in the database. */
+data class StoredKartleggingssporsmal(
+    val uuid: UUID,
+    val fnr: String,
+    val kandidatId: UUID,
+    val formSnapshotJson: String,
+    val createdAt: Instant,
+) {
+    override fun toString() = "StoredKartleggingssporsmal(uuid=$uuid)"
+}

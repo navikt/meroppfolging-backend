@@ -1,5 +1,6 @@
 spring:
   main.banner-mode: 'off'
+  task.scheduling.pool.size: 2
   profiles:
     active: default
   flyway:
