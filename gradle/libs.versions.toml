@@ -14,7 +14,6 @@ spring-boot = "4.2.1"
 springmockk = "5.0.1"
 testcontainers = "1.21.4"
 token-support = "7.1.3"
-tomcat = "11.0.30"
 wiremock = "3.13.3"
 
 [libraries]
@@ -41,9 +40,6 @@ testcontainers-postgresql = { module = "org.testcontainers:postgresql", version.
 token-client-spring = { module = "no.nav.security:token-client-spring", version.ref = "token-support" }
 token-validation-spring = { module = "no.nav.security:token-validation-spring", version.ref = "token-support" }
 token-validation-spring-test = { module = "no.nav.security:token-validation-spring-test", version.ref = "token-support" }
-tomcat-embed-core = { module = "org.apache.tomcat.embed:tomcat-embed-core", version.ref = "tomcat" }
-tomcat-embed-el = { module = "org.apache.tomcat.embed:tomcat-embed-el", version.ref = "tomcat" }
-tomcat-embed-websocket = { module = "org.apache.tomcat.embed:tomcat-embed-websocket", version.ref = "tomcat" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 
 [plugins]

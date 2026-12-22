@@ -29,18 +29,6 @@ dependencies {
         implementation(libs.snappy.java) {
             because("GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6, GHSA-xqrx-qh46-34m7")
         }
-
-        lockConstraintToVersion(dependencyVersion = springBootVersion(), lockToVersion = "4.2.0") {
-            implementation(libs.tomcat.embed.core) {
-                because("CVE in lower versions")
-            }
-            implementation(libs.tomcat.embed.el) {
-                because("CVE in lower versions")
-            }
-            implementation(libs.tomcat.embed.websocket) {
-                because("CVE in lower versions")
-            }
-        }
     }
 
     implementation("org.springframework.boot:spring-boot-starter")
@@ -104,22 +92,3 @@ tasks {
         useJUnitPlatform()
     }
 }
-
-fun DependencyConstraintHandlerScope.lockConstraintToVersion(
-    dependencyVersion: String,
-    lockToVersion: String,
-    block: DependencyConstraintHandlerScope.() -> Unit
-) {
-    if (dependencyVersion == lockToVersion) {
-        block()
-    } else {
-        throw GradleException(
-            "Dependency locked to: $lockToVersion. " +
-                "Current version: $dependencyVersion. " +
-                "Remove override or bump locked version.",
-        )
-    }
-}
-
-fun springBootVersion(): String = org.springframework.boot.gradle.plugin.SpringBootPlugin::class.java
-    .`package`.implementationVersion
