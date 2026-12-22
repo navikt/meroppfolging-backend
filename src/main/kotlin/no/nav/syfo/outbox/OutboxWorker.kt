@@ -8,7 +8,7 @@ import java.time.Clock
 import java.time.Duration
 import kotlin.random.Random
 
-data class OutboxWorkerConfig(val batchSize: Int = 25, val retryJitterRatio: Double = 0.2,) {
+data class OutboxWorkerConfig(val batchSize: Int = 250, val retryJitterRatio: Double = 0.2,) {
     init {
         require(batchSize > 0) { "batchSize must be greater than zero" }
         require(retryJitterRatio >= 0.0 && retryJitterRatio < 1.0) { "retryJitterRatio must be in [0.0, 1.0)" }
