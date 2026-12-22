@@ -73,5 +73,6 @@ Bare `wasRequired: true` betyr obligatorisk. For spørsmål som støtter `wasReq
 - Samme svar kan komme flere ganger. Fjern duplikater med Kafka-nøkkelen `svarId`. Bruk `createdAt` for å sortere etter lagringstid.
 - Jobben avbryter sendingen hvis svaret mangler ved oppslag. Sletting etter oppslaget stopper ikke nødvendigvis sendingen.
   Vi sender ingen oppdateringer eller slettemeldinger.
-- Etterpublisering av eldre svar er planlagt. Disse kan ha `formIdentifier` lik `kartleggingsporsmal` (én «s») og `formSemanticVersion` lik `1.0.0`.
+- Etterpublisering av eldre svar starter når Flyway har kjørt `V1_24` i det aktuelle miljøet.
+  Eldre svar kan ha `formIdentifier` lik `kartleggingsporsmal` (én «s») og `formSemanticVersion` lik `1.0.0`.
 - Ignorer ukjente felt og håndter nye skjemavarianter, versjoner og felttyper. Hvis vi fjerner et felt eller endrer typen, må vi bruke et nytt topic.

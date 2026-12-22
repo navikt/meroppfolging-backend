@@ -33,6 +33,7 @@ import org.apache.kafka.common.serialization.StringDeserializer
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.core.io.ClassPathResource
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.support.SendResult
@@ -104,7 +105,7 @@ class KartleggingssvarOutboxHandlerTest : DescribeSpec() {
             }
         """.trimIndent()
 
-        fun storeAnswerWithOutboxRow(svarId: UUID, kandidatId: UUID, createdAt: Instant) {
+        fun storeAnswer(svarId: UUID, kandidatId: UUID, createdAt: Instant): PersistedKartleggingssporsmal {
             jdbcTemplate.update(
                 "INSERT INTO KARTLEGGINGSPORSMAL (uuid, fnr, kandidat_id, form_snapshot, created_at) " +
                     "VALUES (?, ?, ?, ?::jsonb, ?)",
@@ -114,14 +115,17 @@ class KartleggingssvarOutboxHandlerTest : DescribeSpec() {
                 storedFormSnapshot,
                 Timestamp.from(createdAt),
             )
-            val answer = PersistedKartleggingssporsmal(
+            return PersistedKartleggingssporsmal(
                 uuid = svarId,
                 fnr = fnr,
                 kandidatId = kandidatId,
                 formSnapshot = FormSnapshot.jsonToFormSnapshot(storedFormSnapshot),
                 createdAt = createdAt,
             )
-            outboxDAO.enqueue(answer.toKartleggingssvarOutboxMessage())
+        }
+
+        fun storeAnswerWithOutboxRow(svarId: UUID, kandidatId: UUID, createdAt: Instant) {
+            outboxDAO.enqueue(storeAnswer(svarId, kandidatId, createdAt).toKartleggingssvarOutboxMessage())
         }
 
         fun consumeRecord(key: String): ConsumerRecord<String, String> = KafkaConsumer<String, String>(
@@ -151,6 +155,37 @@ class KartleggingssvarOutboxHandlerTest : DescribeSpec() {
         }
 
         describe("publishing kartleggingssvar") {
+            it("backfills missing answers without requeueing answers already sent") {
+                val createdAt = Instant.parse("2026-03-01T10:15:30.123456Z")
+                val sentId = UUID.randomUUID()
+                storeAnswerWithOutboxRow(sentId, UUID.randomUUID(), createdAt.plusSeconds(1))
+                outboxJob.run()
+                val missing = storeAnswer(UUID.randomUUID(), UUID.randomUUID(), createdAt)
+
+                fun readyRowId() = jdbcTemplate.queryForObject(
+                    "SELECT uuid FROM outbox WHERE external_ref = ? AND status = 'READY' AND payload = '{}'::jsonb",
+                    UUID::class.java,
+                    missing.uuid.toString(),
+                )
+
+                val sql = ClassPathResource("db/migration/V1_24__backfill_kartleggingssvar_outbox.sql")
+                    .getContentAsString(Charsets.UTF_8)
+                jdbcTemplate.execute(sql)
+                val rowId = readyRowId()
+                jdbcTemplate.execute(sql)
+
+                readyRowId() shouldBe rowId
+                jdbcTemplate.queryForObject(
+                    "SELECT status FROM outbox WHERE external_ref = ?",
+                    String::class.java,
+                    sentId.toString(),
+                ) shouldBe "SENT"
+                val row = outboxDAO.claim(KARTLEGGINGSSVAR_MESSAGE_TYPE, createdAt, 10, Duration.ofMinutes(5)).single()
+                row.dedupKey shouldBe missing.uuid.toString()
+                row.externalRef shouldBe missing.uuid.toString()
+                row.availableAt shouldBe createdAt
+            }
+
             it("publishes the answer with its original form snapshot when the outbox job runs") {
                 val svarId = UUID.randomUUID()
                 val kandidatId = UUID.randomUUID()

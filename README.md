@@ -131,6 +131,11 @@ Outbox er en kø i databasen, ikke et Kafka-topic. API-et avviser `formSnapshot`
    Ved feil prøver jobben igjen med økende ventetid, fra omtrent ett minutt til én time.
 
 Jobben sender svar til v2 i både dev og prod. Ferdige rader slettes ikke ennå.
+
+**Etterpublisering:** Før første deploy med `V1_24` i hvert miljø må alle pods opprette en outbox-rad for hvert nytt svar.
+Ellers kan gamle pods lagre svar uten outbox-rad etter at migreringen har kjørt.
+Flyway kjører migreringen én gang. Den legger svar som mangler en outbox-rad, i køen for publisering til v2.
+
 Se [forskjellen på topicene](docs/kartleggingssvar-kafka-datamodell.md)
 og [meldingsmodellen for v2](docs/kartleggingssvar-v2-meldingsmodell.md).
 
